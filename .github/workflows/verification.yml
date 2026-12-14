@@ -1,0 +1,40 @@
+name: Vérifier le site public
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/verification.yml']
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pages, images, CSS et référencement
+        shell: python
+        run: |
+          from pathlib import Path
+          from urllib.request import urlopen
+          from concurrent.futures import ThreadPoolExecutor
+          import os
+          host='leonfils-depannage-auto.fr'
+          paths=sorted(list(Path('.').rglob('index.html'))+list(Path('assets').glob('*'))+[Path('robots.txt'),Path('sitemap.xml')])
+          def check(p):
+              url='http://'+host+'/'+str(p).removesuffix('index.html')
+              try:
+                  with urlopen(url, timeout=15) as r:
+                      if r.status!=200 or r.read()!=p.read_bytes(): return str(p)
+              except Exception as e: return str(p)+' '+str(e)
+          with ThreadPoolExecutor(4) as pool:
+              errors=list(filter(None,pool.map(check,paths)))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              print(f'{len(paths)-len(errors)}/{len(paths)} fichiers identiques en ligne',file=f)
+              for e in errors: print('- '+e,file=f)
+              for prefix in ['http://','http://www.','https://','https://www.']:
+                  try:
+                      with urlopen(prefix+host+'/',timeout=10) as r: print('-',prefix+host,'→',r.url,r.status,file=f)
+                  except Exception as e: print('-',prefix+host,str(e),file=f)
+          assert not errors
