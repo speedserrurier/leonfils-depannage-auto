@@ -1,0 +1,25 @@
+name: Import V31
+on:
+  push:
+    paths: ['.github/workflows/import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier et extraire la V31
+        run: |
+          set -eu
+          cat v31-{aa,ab,ac}.b64 | base64 -d > "$RUNNER_TEMP/site.tar.xz"
+          echo "a432ec8e9e65b7e47728084460a623ca05e533429b82b4f890b4ed3c7ecdf470  $RUNNER_TEMP/site.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/site.tar.xz"
+          test "$(find . -name index.html | wc -l)" = 57
+          git rm v31-{aa,ab,ac}.b64
+          git add .
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Publier les 57 pages de Léon & Fils V31'
+          git push
